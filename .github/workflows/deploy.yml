@@ -1,0 +1,43 @@
+name: Deploy to GitHub Pages
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generate Icons & Package Site
+        run: |
+          python3 -m pip install --quiet pillow
+          mkdir -p _site
+          cp index.html manifest.webmanifest sw.js _site/
+          touch _site/.nojekyll
+          python3 - << 'PY'
+          from PIL import Image, ImageDraw
+          for size in (192, 512):
+              img = Image.new("RGBA", (size, size), (15, 23, 42, 255))
+              draw = ImageDraw.Draw(img)
+              pad = int(size * 0.12)
+              draw.rounded_rectangle([pad, pad, size - pad, size - pad], radius=int(size * 0.2), fill=(99, 102, 241, 255))
+              inner = int(size * 0.26)
+              draw.rounded_rectangle([inner, inner, size - inner, size - inner], radius=int(size * 0.12), fill=(20, 184, 166, 255))
+              img.save(f"_site/icon-{size}.png")
+          PY
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
